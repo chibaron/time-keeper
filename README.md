@@ -6,7 +6,7 @@
 
 ## 使い方
 
-1. ブラウザで開く（公開した URL、または `index.html` をダブルクリック）
+1. ブラウザで https://chibaron.github.io/time-keeper/ を開く（または `index.html` をダブルクリック）
 2. 「▶ 開始」を押す（ブラウザの仕様で、音を鳴らすには最初に 1 回の操作が必要）
 3. ⚙ でスケジュールを入力 →「適用して閉じる」
 
@@ -19,7 +19,7 @@
 
 1. VOICEVOX をインストールして起動
 2. **github.io で開く場合のみ（初回だけ）**: VOICEVOX 起動中にブラウザで `http://127.0.0.1:50021/setting` を開き、
-   **allow_origin** に `https://<ユーザー名>.github.io` を追加して保存 → VOICEVOX を再起動
+   **allow_origin** に `https://chibaron.github.io` を追加して保存 → VOICEVOX を再起動
 3. アプリの ⚙ → 音声アナウンス →「読み上げエンジン」を **VOICEVOX** →「接続確認」→ 話者を選ぶ
 4. ブラウザに「ローカルネットワーク上のデバイスへのアクセス」の確認が出たら「許可」
 
@@ -28,13 +28,6 @@
 - 15 分先までのアナウンスは事前に合成しておくので、本番で待たされません
 - VOICEVOX 使用中は画面右下にクレジット（例「音声: VOICEVOX:ずんだもん」）を表示します。キャラクターごとの利用規約も確認してください
 - `index.html` を直接開いた場合は、VOICEVOX の設定で「CORS Policy Mode」を `all` にする必要があります（github.io で開くのがおすすめ）
-
-## GitHub Pages で公開する
-
-1. GitHub で新しいリポジトリを作り、`index.html`（と `README.md`）をアップロード
-2. リポジトリの **Settings → Pages** で
-   **Source: Deploy from a branch / Branch: `main` / `/ (root)`** を選んで Save
-3. 1〜2 分後に `https://<ユーザー名>.github.io/<リポジトリ名>/`（このリポジトリは https://chibaron.github.io/time-keeper/ ） で開けます
 
 ## スケジュールの書き方
 
