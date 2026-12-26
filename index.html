@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Keeper Web</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #14181d;
+    --line: #2a3038;
+    --text: #f2f4f7;
+    --muted: #8b95a1;
+    --accent: #3ddc97;
+    --warn: #ffb648;
+    --danger: #ff5d5d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Hiragino Sans", "Meiryo", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ヘッダー */
+  header { display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 2vw; padding: 2vh 3vw 1vh; }
+  #clock { font-size: clamp(20px, 4vw, 56px); font-weight: 700; font-variant-numeric: tabular-nums; }
+  #date { font-size: clamp(12px, 1.4vw, 20px); color: var(--muted); }
+  #title { font-size: clamp(16px, 2.6vw, 38px); font-weight: 700; margin-top: .3vh; }
+  .controls { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: #062015; border-color: var(--accent); font-weight: 700; }
+
+  /* タイムテーブル */
+  main { flex: 1; display: grid; grid-template-rows: 1.5fr 1fr 1fr; gap: 1.6vh; padding: 1vh 3vw 3vh; min-height: 0; }
+  .slot { position: relative; border: 2px solid var(--line); border-radius: 14px;
+    padding: 1.2vh 2vw; display: flex; flex-direction: column; justify-content: center; min-height: 0; overflow: hidden; }
+  .slot .time { font-size: clamp(14px, 2.4vw, 34px); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .slot .time b { color: var(--text); }
+  .slot .name { font-size: clamp(24px, 5.5vw, 88px); font-weight: 800; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+  .slot.current { border-color: var(--accent); }
+  .slot.current .name { font-size: clamp(30px, 7vw, 120px); }
+  .slot.current .badge { background: var(--accent); color: #062015; }
+  .slot.empty .name { color: var(--muted); }
+  .badge { display: inline-block; font-size: .6em; font-weight: 700; padding: 2px 10px;
+    border-radius: 999px; background: var(--line); color: var(--text); margin-right: .6em; vertical-align: middle; }
+  .remain { position: absolute; right: 2vw; top: 1.2vh; font-size: clamp(16px, 3vw, 48px);
+    font-weight: 700; font-variant-numeric: tabular-nums; }
+  .remain.soon { color: var(--warn); }
+  .progress { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--accent); transition: width 1s linear; }
+
+  /* 開始オーバーレイ */
+  #startOverlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: flex;
+    flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 20; text-align: center; padding: 20px; }
+  #startOverlay h1 { margin: 0; font-size: 32px; }
+  #startOverlay p { color: var(--muted); margin: 0; }
+  #startOverlay button { font-size: 22px; padding: 14px 36px; }
+
+  /* 設定ダイアログ */
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 14px; width: min(860px, 94vw); max-height: 92vh; padding: 20px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h2 { margin: 0 0 12px; font-size: 20px; }
+  dialog h3 { margin: 18px 0 8px; font-size: 15px; color: var(--muted); }
+  textarea { width: 100%; height: 300px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+    font-family: Consolas, "Courier New", monospace; font-size: 14px; tab-size: 8; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  #parseMsg { font-size: 13px; margin-top: 6px; }
+  #parseMsg.err { color: var(--danger); }
+  #parseMsg.ok { color: var(--accent); }
+  #soundList { font-size: 13px; color: var(--muted); line-height: 2; }
+  .chip { display: inline-flex; align-items: center; gap: 2px; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 999px; padding: 0 4px 0 10px; margin: 0 4px; color: var(--text); }
+  .chip button { border: none; background: transparent; padding: 2px 6px; font-size: 12px; color: var(--muted); }
+  .chip button:hover { color: var(--text); }
+  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  input[type=file] { display: none; }
+  dialog input[type=text], dialog select { background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 14px; width: 100%; }
+  .field { display: grid; grid-template-columns: 9em 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+  .field label { font-size: 14px; color: var(--muted); }
+  .field .inline { display: flex; gap: 8px; align-items: center; }
+  #ttsWarn { color: var(--warn); font-size: 13px; }
+  #credit { position: fixed; right: 12px; bottom: 4px; font-size: 12px; color: var(--muted); pointer-events: none; }
+  #credit.warn { color: var(--warn); }
+  #vvStatus.ok { color: var(--accent); }
+  #vvStatus.err { color: var(--danger); }
+  #vvStatus code { user-select: all; background: var(--bg); padding: 1px 6px; border-radius: 4px; color: var(--text); }
+
+  /* 表で編集 */
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-right: 8px; }
+  .seg button { border: none; border-radius: 0; background: transparent; color: var(--muted); }
+  .seg button.on { background: var(--line); color: var(--text); font-weight: 700; }
+  .ed-grid { display: grid; grid-template-columns: 120px 1fr 1.3fr 112px; gap: 6px; align-items: center; }
+  .ed-head { font-size: 12px; color: var(--muted); padding: 0 2px 4px; }
+  #edRows { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  #edRows input { background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; font-size: 14px; width: 100%; min-width: 0; }
+  #edRows input[type=time] { color-scheme: dark; font-variant-numeric: tabular-nums; }
+  #edRows input.bad { border-color: var(--danger); }
+  #edRows input:focus { outline: none; border-color: var(--accent); }
+  .ed-actions { display: flex; gap: 2px; }
+  .ed-actions button { padding: 4px 7px; font-size: 13px; }
+  .ed-extra { grid-column: 2 / 4; font-size: 12px; color: var(--muted); margin: -2px 0 2px 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div id="date"></div>
+    <div id="clock">--:--:--</div>
+    <div id="title"></div>
+  </div>
+  <div class="controls">
+    <button id="btnFull" title="全画面 (F)">⛶</button>
+    <button id="btnSettings" title="設定 (S)">⚙</button>
+  </div>
+</header>
+
+<main id="slots"></main>
+<div id="credit"></div>
+
+<div id="startOverlay">
+  <h1>Time Keeper Web</h1>
+  <p>ブラウザの仕様上、音を鳴らすには最初に一度操作が必要です。</p>
+  <button class="primary" id="btnStart">▶ 開始</button>
+</div>
+
+<dialog id="settings">
+  <h2>設定</h2>
+
+  <h3>スケジュール</h3>
+  <div class="row" style="margin-bottom:8px">
+    <div class="seg">
+      <button id="modeTable" class="on">表で編集</button><button id="modeText">テキストで編集</button>
+    </div>
+    <button id="btnLoadFile">📂 ファイルを読み込む</button>
+    <button id="btnSaveFile">💾 ファイルに書き出す</button>
+    <button id="btnSample">サンプル</button>
+    <input type="file" id="fileSchedule" accept=".txt,.csv,.tsv,text/plain">
+  </div>
+
+  <div id="tableEditor">
+    <div class="field"><label>大会名</label><input type="text" id="edTitle" placeholder="例: サンプル大会 1日目"></div>
+    <div class="ed-grid ed-head">
+      <span>時刻</span><span>表示</span><span>アナウンス（空欄＝「開始時」の文）</span><span></span>
+    </div>
+    <div id="edRows"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="btnAddRow">＋ 行を追加</button>
+      <button id="btnSortRows">時刻順に並べ替え</button>
+    </div>
+    <p class="hint">Enter で下の行へ移動（最後の行なら新しい行を追加）。▶ でその行のアナウンスを試聴できます。</p>
+  </div>
+
+  <div id="textEditor" hidden>
+  <textarea id="scheduleText" spellcheck="false"></textarea>
+  <p class="hint">
+    1行目: <code># タイトル</code>　2行目以降: <code><b>時刻 ⇥ 表示 ⇥ アナウンス</b></code><br>
+    区切りは TAB のほか<b>空白</b>も可：時刻の後は空白1つでOK。表示とアナウンスの間は<b>全角スペース</b>か<b>半角スペース2つ以上</b>
+    （表示の中の半角スペース1つ、例「予選 Heat 1」はそのまま表示）。カンマ区切りも可。<br>
+    アナウンスは開始時刻にチャイムの後で読み上げます。空欄なら設定の「開始時」の文を読みます。<br>
+    以前の書式（<code>開始 ⇥ 終了 ⇥ 表示</code>）や、<code>start.wav</code> などの音声ファイル名を後ろに書く形も使えます。
+  </p>
+  </div>
+  <div id="parseMsg"></div>
+
+  <h3>サウンド</h3>
+  <div class="row">
+    <label><input type="checkbox" id="soundOn" checked> 音を鳴らす</label>
+  </div>
+  <div class="field"><label>開始音</label>
+    <div class="inline"><select id="startTone"></select><button id="btnTestStart">▶ 試聴</button></div></div>
+  <div class="row">
+    <button id="btnLoadSounds">🎵 音声ファイルを登録</button>
+    <input type="file" id="fileSounds" accept="audio/*" multiple>
+  </div>
+  <p class="hint">スケジュールに書いたファイル名（例: start.wav）と同じ名前の音声ファイルを登録してください。WAV / MP3 などが使えます。<br>
+    登録したファイルは<b>このブラウザに保存</b>され、次に開いたときも使えます（サーバーには送られません。別のPC・別のブラウザでは再登録が必要）。同じ名前で登録すると上書きします。</p>
+  <div id="soundList"></div>
+
+  <h3>音声アナウンス（読み上げ）</h3>
+  <div id="ttsWarn"></div>
+  <div class="row" style="margin-bottom:6px">
+    <label><input type="checkbox" id="ttsOn"> アナウンスを有効にする</label>
+  </div>
+  <div class="field"><label>読み上げエンジン</label>
+    <select id="ttsEngine">
+      <option value="browser">ブラウザ標準</option>
+      <option value="voicevox">VOICEVOX（PCで起動しておく）</option>
+    </select></div>
+  <div id="vvBox">
+    <div class="field"><label>VOICEVOX の URL</label>
+      <div class="inline"><input type="text" id="vvUrl"><button id="btnVvConnect">接続確認</button></div></div>
+    <div class="field"><label>話者</label><select id="vvSpeaker"></select></div>
+    <div class="field"><label></label><div id="vvStatus" class="hint"></div></div>
+  </div>
+  <div class="field" id="browserVoiceRow"><label>音声</label><select id="ttsVoice"></select></div>
+  <div class="field"><label>速さ</label>
+    <div class="inline"><input type="range" id="ttsRate" min="0.5" max="2" step="0.1" style="flex:1"><span id="ttsRateVal" style="width:3em"></span></div></div>
+  <div class="field"><label>音量</label>
+    <div class="inline"><input type="range" id="ttsVolume" min="0" max="1" step="0.1" style="flex:1"><span id="ttsVolumeVal" style="width:3em"></span></div></div>
+  <div class="field"><label>開始時</label><input type="text" id="ttsTplStart"></div>
+  <div class="field"><label>終了時</label><input type="text" id="ttsTplEnd" placeholder="空欄＝アナウンスなし（例: {name}、終了です。）"></div>
+  <div class="row" style="margin-top:8px">
+    <button id="btnTtsStart">開始アナウンスを試す</button>
+  </div>
+  <p class="hint">
+    使える差し込み: <code>{name}</code> イベント名 / <code>{start}</code> 開始時刻 / <code>{end}</code> 終了時刻 / <code>{title}</code> 大会名<br>
+    文を空にするとその種類のアナウンスはしません。チャイムの後に読み上げます。<br>
+    声の種類は OS とブラウザによって変わります（Windows の Edge / Chrome では自然な日本語音声が選べます）。
+  </p>
+
+  <div class="dlg-foot">
+    <button id="btnClose" class="primary">適用して閉じる</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const LS_KEY = 'timekeeper.v1';
+
+  // ---------- 状態 ----------
+  const state = {
+    title: '',
+    events: [],          // {start, end, name, announce, startSound}  時刻は 0:00 からの分
+    soundOn: true,
+    startTone: 'chime3',   // 内蔵の開始音（TONES のキー）
+    text: '',
+    tts: {
+      on: true,
+      voice: '',
+      rate: 1,
+      volume: 1,
+      tplStart: '{name}、スタートです。',
+      tplEnd: '',
+      engine: 'browser',              // 'browser' | 'voicevox'
+      vvUrl: 'http://127.0.0.1:50021',
+      vvSpeaker: 3,                   // 3 = ずんだもん（ノーマル）
+      vvSpeakerName: 'ずんだもん'
+    }
+  };
+  const TTS_DEFAULTS = { ...state.tts };
+  const hasTTS = 'speechSynthesis' in window;
+  let voices = [];
+  const soundFiles = new Map();  // ファイル名(小文字) -> objectURL
+  const soundNames = new Map();  // ファイル名(小文字) -> 元のファイル名（表示用）
+
+  // ---------- 音声ファイルの保存（IndexedDB。このブラウザの中だけに保存） ----------
+  const SOUND_DB = 'timekeeper', SOUND_STORE = 'sounds';
+  function openSoundDb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(SOUND_DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(SOUND_STORE);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  async function soundDb(mode, fn) {
+    const db = await openSoundDb();
+    try {
+      return await new Promise((res, rej) => {
+        const tx = db.transaction(SOUND_STORE, mode);
+        const req = fn(tx.objectStore(SOUND_STORE));
+        tx.oncomplete = () => res(req && req.result);
+        tx.onerror = tx.onabort = () => rej(tx.error);
+      });
+    } finally { db.close(); }
+  }
+  function setSoundUrl(key, name, blob) {
+    if (soundFiles.has(key)) URL.revokeObjectURL(soundFiles.get(key));
+    soundFiles.set(key, URL.createObjectURL(blob));
+    soundNames.set(key, name);
+  }
+  // 登録: すぐ使えるようにしてから、ブラウザに保存
+  async function addSoundFile(file) {
+    const key = file.name.toLowerCase();
+    setSoundUrl(key, file.name, file);
+    try {
+      await soundDb('readwrite', st => st.put({ name: file.name, blob: file }, key));
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});  // 自動削除されにくくする
+      return true;
+    } catch (e) { console.warn('音声ファイルを保存できませんでした', e); return false; }
+  }
+  async function removeSoundFile(key) {
+    if (soundFiles.has(key)) URL.revokeObjectURL(soundFiles.get(key));
+    soundFiles.delete(key);
+    soundNames.delete(key);
+    try { await soundDb('readwrite', st => st.delete(key)); } catch (e) { console.warn(e); }
+  }
+  // 起動時: 保存済みの音声ファイルを読み戻す
+  async function loadStoredSounds() {
+    try {
+      const keys = await soundDb('readonly', st => st.getAllKeys());
+      const vals = await soundDb('readonly', st => st.getAll());
+      (keys || []).forEach((k, i) => { const v = vals[i]; if (v && v.blob) setSoundUrl(k, v.name || k, v.blob); });
+    } catch (e) { console.warn('保存済みの音声ファイルを読めませんでした', e); }
+  }
+  let soundSaveFailed = false;
+  let lastCheckMs = Date.now();
+  let audioCtx = null;
+  let wakeLock = null;
+
+  // ---------- パーサ ----------
+  function parseTime(s) {
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s.trim());
+    if (!m) return null;
+    const h = +m[1], mi = +m[2], se = m[3] ? +m[3] : 0;
+    if (h > 47 || mi > 59 || se > 59) return null;
+    return h * 60 + mi + se / 60;
+  }
+
+  // 1行を列に分ける
+  //  - TAB があれば TAB 区切り（連続TABもOK）
+  //  - 時刻の直後がカンマならカンマ区切り
+  //  - それ以外は空白区切り: 先頭の時刻（開始・終了）は空白1つでも区切る。
+  //    表示とアナウンスの間は「全角スペース」か「半角スペース2つ以上」で区切る
+  //    （「1: 予選 Heat 1」のように表示の中の半角スペース1つはそのまま残す）
+  function splitCols(line) {
+    if (line.includes('\t')) return line.split(/\t+/);
+    if (/^\d{1,2}:\d{2}(?::\d{2})?\s*,/.test(line)) return line.split(',');
+    const cols = [];
+    let rest = line;
+    for (let k = 0; k < 2; k++) {
+      const m = /^(\d{1,2}:\d{2}(?::\d{2})?)(?:\s+|$)/.exec(rest);
+      if (!m) break;
+      cols.push(m[1]);
+      rest = rest.slice(m[0].length);
+    }
+    if (rest) cols.push(...rest.split(/ {2,}|\u3000+/));
+    return cols;
+  }
+
+  function parseSchedule(text) {
+    const lines = text.replace(/\r/g, '').split('\n');
+    let title = '';
+    const events = [];
+    const errors = [];
+    lines.forEach((raw, i) => {
+      const line = raw.trim();
+      if (!line) return;
+      if (line.startsWith('#')) { if (!title) title = line.replace(/^#\s*/, ''); return; }
+      const cols = splitCols(line).map(c => c.trim());
+      const start = parseTime(cols[0] || '');
+      if (start === null) { errors.push(`${i + 1}行目: 開始時刻が読めません「${line}」`); return; }
+      // 2列目が時刻なら終了時刻、そうでなければ終了時刻は省略
+      const end = parseTime(cols[1] || '');
+      const rest = end === null ? cols.slice(1) : cols.slice(2);
+      if (end !== null && end < start) { errors.push(`${i + 1}行目: 終了が開始より前です`); return; }
+      // 表示の後ろ: 音声ファイル名（.wav など）は開始音、それ以外はアナウンス文
+      const isAudio = c => /\.(wav|mp3|ogg|m4a|aac|flac)$/i.test(c);
+      const extra = rest.slice(1).filter(c => c !== '');
+      const sounds = extra.filter(isAudio);
+      events.push({ start, end, hasEnd: end !== null, openEnd: false,
+        name: rest[0] || '(名称なし)',
+        announce: extra.find(c => !isAudio(c)) || '',
+        startSound: sounds[0] || '' });
+    });
+    events.sort((a, b) => a.start - b.start);
+    // 終了時刻の省略 → 次のイベントの開始まで（最後なら当日いっぱい）
+    events.forEach((e, i) => {
+      if (e.hasEnd) return;
+      const next = events.slice(i + 1).find(n => n.start > e.start);
+      if (next) e.end = next.start; else { e.end = 24 * 60; e.openEnd = true; }
+    });
+    return { title, events, errors };
+  }
+
+  function sampleText() {
+    return [
+      '# サンプル大会 1日目',
+      '10:00\tフリー練習\tフリー練習開始です',
+      '10:15\tＭクラス\t\tMクラス練習開始です',
+      '10:30\tGTクラス\t\tGTクラス練習開始です',
+      '10:45\tバギークラス\tバギークラス練習開始です'
+    ].join('\n');
+  }
+
+  // ---------- 保存 ----------
+  function save() {
+    localStorage.setItem(LS_KEY, JSON.stringify({ text: state.text, soundOn: state.soundOn, startTone: state.startTone, tts: state.tts }));
+  }
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+      if (d) {
+        state.text = d.text || ''; state.soundOn = d.soundOn !== false;
+        if (d.startTone) state.startTone = d.startTone;
+        state.tts = { ...TTS_DEFAULTS, ...(d.tts || {}) };
+        if (state.tts.tplEnd === '{name}、終了です。') state.tts.tplEnd = '';  // 旧初期値は終了アナウンスなしに移行
+        // 廃止した設定（予告）を掃除
+        ['pre', 'tplPre'].forEach(k => delete state.tts[k]);
+      }
+    } catch (e) { /* ignore */ }
+    if (!state.text) state.text = sampleText();
+    applyText(state.text);
+  }
+  function applyText(text) {
+    const r = parseSchedule(text);
+    state.text = text;
+    state.title = r.title;
+    state.events = r.events;
+    lastCheckMs = Date.now();
+    return r;
+  }
+
+  // ---------- サウンド ----------
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- 内蔵の開始音 ----------
+  // 音符 = { f: 周波数, at: 開始(秒), dur: 長さ(秒), type: 波形, gain: 音量, hold: true なら減衰せず鳴り続ける }
+  const seq = (freqs, step, dur, type = 'sine', gain = 0.5) =>
+    freqs.map((f, i) => ({ f, at: i * step, dur, type, gain }));
+  const bellStrike = (f, at) =>   // 倍音を重ねて鐘らしく
+    [[1, 0.45], [2.0, 0.2], [3.01, 0.1], [4.2, 0.05]].map(([r, g]) => ({ f: f * r, at, dur: 1.8 / r ** 0.3, type: 'sine', gain: g }));
+  const TONES = {
+    chime3:   { label: 'チャイム（ピンポンポン↑）', notes: seq([880, 1175, 1568], 0.32, 0.35) },
+    pinpon:   { label: 'ピンポーン', notes: [{ f: 784, at: 0, dur: 0.9, type: 'triangle', gain: 0.6 }, { f: 622, at: 0.45, dur: 1.4, type: 'triangle', gain: 0.6 }] },
+    announce: { label: 'ピンポンパンポン（館内放送）', notes: seq([523, 659, 784, 1047], 0.36, 0.6, 'triangle', 0.5) },
+    westmin:  { label: '学校のチャイム（キンコンカンコン）', notes: seq([659, 523, 587, 392, 392, 587, 659, 523], 0.55, 1.1, 'triangle', 0.45) },
+    bell:     { label: 'ベル（カーン カーン）', notes: [...bellStrike(880, 0), ...bellStrike(880, 0.7)] },
+    start:    { label: 'スタート音（ピッ ピッ ピー）', notes: [{ f: 880, at: 0, dur: 0.18, type: 'square', gain: 0.18, hold: true }, { f: 880, at: 1.0, dur: 0.18, type: 'square', gain: 0.18, hold: true }, { f: 1760, at: 2.0, dur: 0.9, type: 'square', gain: 0.18, hold: true }] },
+    buzzer:   { label: 'ブザー（ブー）', notes: [{ f: 196, at: 0, dur: 1.2, type: 'sawtooth', gain: 0.2, hold: true }, { f: 198, at: 0, dur: 1.2, type: 'sawtooth', gain: 0.2, hold: true }] }
+  };
+  const DEFAULT_TONE = 'chime3';
+
+  // 鳴り終わるまで待てる Promise を返す
+  function playNotes(notes) {
+    ensureAudio();
+    const t0 = audioCtx.currentTime + 0.03;
+    let end = 0;
+    for (const n of notes) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      const s = t0 + n.at, e = s + n.dur;
+      o.type = n.type || 'sine'; o.frequency.value = n.f;
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.exponentialRampToValueAtTime(n.gain, s + 0.01);
+      if (n.hold) { g.gain.setValueAtTime(n.gain, e - 0.03); g.gain.linearRampToValueAtTime(0.0001, e); }
+      else g.gain.exponentialRampToValueAtTime(0.0001, e);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(s); o.stop(e + 0.05);
+      end = Math.max(end, n.at + n.dur);
+    }
+    return sleep(end * 1000 + 50);
+  }
+  function playTone(key) {
+    return playNotes((TONES[key] || TONES[DEFAULT_TONE]).notes);
+  }
+  function playFile(url) {
+    return new Promise(res => {
+      const a = new Audio(url);
+      const done = () => { clearTimeout(guard); res(); };
+      const guard = setTimeout(done, 20000);
+      a.onended = a.onerror = done;
+      a.play().catch(done);
+    });
+  }
+  function playSound(fileName) {
+    if (!state.soundOn) return Promise.resolve();
+    const url = fileName && soundFiles.get(fileName.toLowerCase());
+    if (url) return playFile(url);
+    return playTone(state.startTone);   // 設定で選んだ内蔵の開始音
+  }
+
+  // ---------- 音声アナウンス (TTS) ----------
+  function loadVoices() {
+    if (!hasTTS) return;
+    voices = speechSynthesis.getVoices();
+    const sel = $('ttsVoice');
+    const ja = voices.filter(v => /^ja/i.test(v.lang));
+    const list = ja.length ? ja : voices;
+    sel.innerHTML = '<option value="">自動（日本語）</option>' +
+      list.map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)}${v.localService ? '' : '（オンライン）'}</option>`).join('');
+    sel.value = list.some(v => v.voiceURI === state.tts.voice) ? state.tts.voice : '';
+    $('ttsWarn').textContent = voices.length && !ja.length ? '日本語の音声が見つかりません。OSの設定で日本語の音声を追加してください。' : '';
+  }
+  function jpTime(min) {
+    const m = Math.round(min);
+    const h = Math.floor(m / 60) % 24, mm = ((m % 60) + 60) % 60;
+    return mm ? `${h}時${mm}分` : `${h}時`;
+  }
+  function buildText(kind, e, force) {
+    if (!hasTTS || (!state.tts.on && !force) || !e) return '';
+    // 開始時: スケジュールにアナウンス文があればそれを、無ければ設定の「開始時」の文を読む
+    const tpl = (kind === 'start' && e.announce) ? e.announce
+      : ({ start: state.tts.tplStart, end: state.tts.tplEnd }[kind] || '');
+    if (!tpl.trim()) return '';
+    return tpl
+      .replace(/\{name\}/g, e.name)
+      .replace(/\{start\}/g, jpTime(e.start))
+      .replace(/\{end\}/g, jpTime(e.end))
+      .replace(/\{title\}/g, state.title);
+  }
+  // ---------- VOICEVOX ----------
+  // PC で起動している VOICEVOX（既定 http://127.0.0.1:50021）を呼び出して読み上げる。
+  // github.io などで開いた場合は、VOICEVOX の設定でそのサイトからの呼び出しを許可しておく必要がある。
+  const vvCache = new Map();    // キー -> Promise<objectURL>（同じ文は再合成しない）
+  let vvSpeakers = [];
+  let vvFailed = false;         // 直近の接続・合成が失敗したか（画面右下に警告）
+  const vvBase = () => String(state.tts.vvUrl || '').trim().replace(/\/+$/, '');
+  async function vvFetch(path, opts = {}, ms = 15000) {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), ms);
+    try {
+      const r = await fetch(vvBase() + path, { ...opts, signal: ac.signal });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r;
+    } finally { clearTimeout(t); }
+  }
+  function vvSynth(text) {
+    const { vvSpeaker: sp, rate, volume } = state.tts;
+    const key = [vvBase(), sp, rate, volume, text].join('|');
+    if (vvCache.has(key)) return vvCache.get(key);
+    const p = (async () => {
+      const q = await (await vvFetch(`/audio_query?text=${encodeURIComponent(text)}&speaker=${sp}`, { method: 'POST' })).json();
+      q.speedScale = rate;
+      q.volumeScale = volume;
+      const wav = await (await vvFetch(`/synthesis?speaker=${sp}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q)
+      }, 30000)).blob();
+      return URL.createObjectURL(wav);
+    })();
+    vvCache.set(key, p);
+    p.catch(() => vvCache.delete(key));
+    if (vvCache.size > 300) {   // 古いものから捨てる
+      const k = vvCache.keys().next().value;
+      vvCache.get(k).then(u => URL.revokeObjectURL(u), () => {});
+      vvCache.delete(k);
+    }
+    return p;
+  }
+  function vvSetStatus(html, cls = '') {
+    const el = $('vvStatus');
+    el.className = 'hint ' + cls;
+    el.innerHTML = html;
+  }
+  // つながらないときの案内（開き方によって必要な設定が違う）
+  function vvHelpHtml(err) {
+    const setting = `${esc(vvBase())}/setting`;
+    const origin = location.origin;
+    if (location.protocol === 'file:') {
+      return `接続できません（${esc(err)}）。このページは index.html を直接開いています。<br>` +
+        `公開した URL（github.io など）から開くか、VOICEVOX 起動中に <code>${setting}</code> を開き ` +
+        `「CORS Policy Mode」を <b>all</b> にして保存 → VOICEVOX を再起動してください。`;
+    }
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+      return `接続できません（${esc(err)}）。VOICEVOX が起動しているか、URL が正しいか確認してください。`;
+    }
+    return `接続できません（${esc(err)}）。<br>` +
+      `① VOICEVOX を起動しておく<br>` +
+      `② VOICEVOX 起動中にブラウザで <code>${setting}</code> を開き、「allow_origin」に <code>${esc(origin)}</code> を追加して保存 → VOICEVOX を再起動<br>` +
+      `③ ブラウザに「ローカルネットワーク上のデバイスへのアクセス」の確認が出たら「許可」`;
+  }
+  function fillVvSpeakers() {
+    const sel = $('vvSpeaker');
+    const list = vvSpeakers.length ? vvSpeakers
+      : [{ id: state.tts.vvSpeaker, label: `${state.tts.vvSpeakerName}（ID ${state.tts.vvSpeaker}）`, name: state.tts.vvSpeakerName }];
+    sel.innerHTML = list.map(s => `<option value="${s.id}">${esc(s.label)}</option>`).join('');
+    sel.value = String(state.tts.vvSpeaker);
+    if (sel.selectedIndex < 0 && list.length) sel.selectedIndex = 0;
+  }
+  async function vvConnect() {
+    vvSetStatus('接続中…');
+    try {
+      const ver = await (await vvFetch('/version', {}, 5000)).json();
+      const data = await (await vvFetch('/speakers', {}, 10000)).json();
+      // 読み上げ用のスタイルだけ（type は版により 'talk' / 'streaming_talk' など。歌唱用は除外）
+      const all = data.flatMap(s => s.styles.map(st => ({ id: st.id, name: s.name, type: st.type, label: `${s.name}（${st.name}）` })));
+      vvSpeakers = all.filter(st => !st.type || /talk/i.test(st.type));
+      if (!vvSpeakers.length) vvSpeakers = all;
+      fillVvSpeakers();
+      readTtsForm();
+      vvFailed = false;
+      vvSetStatus(`接続OK（VOICEVOX ${esc(String(ver))}・話者 ${vvSpeakers.length} 種類）`, 'ok');
+      return true;
+    } catch (e) {
+      vvFailed = true;
+      vvSetStatus(vvHelpHtml(e.name === 'AbortError' ? '応答なし' : (e.message || 'エラー')), 'err');
+      return false;
+    }
+  }
+  // 近いうちに読み上げる文を先に合成しておく（本番で待たせない）
+  let prefetching = false;
+  async function vvPrefetch() {
+    if (prefetching || state.tts.engine !== 'voicevox' || !state.tts.on) return;
+    prefetching = true;
+    try {
+      const now = Date.now();
+      const texts = state.events
+        .filter(e => { const s = evMs(e.start); return s > now && s - now <= 15 * 60000; })
+        .map(e => buildText('start', e));
+      for (const t of texts) if (t) await vvSynth(t).catch(() => {});
+    } finally { prefetching = false; }
+  }
+
+  // 読み上げ: VOICEVOX を選んでいればそれで、だめならブラウザ標準の音声で
+  async function speak(text) {
+    if (!text) return;
+    if (state.tts.engine === 'voicevox') {
+      try { const url = await vvSynth(text); vvFailed = false; await playFile(url); return; }
+      catch (e) { vvFailed = true; console.warn('VOICEVOX 失敗、ブラウザ音声で代用', e); }
+    }
+    await browserSpeak(text);
+  }
+  function browserSpeak(text) {
+    return new Promise(res => {
+      if (!hasTTS || !text) return res();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP';
+      const v = voices.find(v => v.voiceURI === state.tts.voice) || voices.find(v => /^ja/i.test(v.lang));
+      if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = state.tts.rate;
+      u.volume = state.tts.volume;
+      const done = () => { clearTimeout(guard); res(); };
+      const guard = setTimeout(done, 5000 + text.length * 400 / state.tts.rate);
+      u.onend = u.onerror = done;
+      speechSynthesis.speak(u);
+    });
+  }
+
+  // チャイムと読み上げが重ならないように順番に再生する
+  const queue = [];
+  let busy = false;
+  function enqueue(task) { queue.push(task); if (!busy) runQueue(); }
+  async function runQueue() {
+    busy = true;
+    while (queue.length) { try { await queue.shift()(); } catch (e) { /* ignore */ } }
+    busy = false;
+  }
+  function announce(kind, e, force = false) {
+    enqueue(async () => {
+      const text = buildText(kind, e, force);
+      if (kind === 'start') await playSound(e.startSound);   // 開始時だけチャイム（終了時は音なし）
+      else if (!text) return;
+      if (text) { await sleep(250); await speak(text); }
+    });
+  }
+
+  // ---------- 時刻計算 ----------
+  function dayStartMs() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function evMs(min) { return dayStartMs() + min * 60000; }
+  const pad = n => String(n).padStart(2, '0');
+  function hm(min) { const m = Math.round(min); return `${Math.floor(m / 60) % 24}:${pad(((m % 60) + 60) % 60)}`; }
+  function fmtDur(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+  }
+  function untilText(ms) {
+    const min = Math.ceil(ms / 60000);
+    if (min >= 60) return `あと${Math.floor(min / 60)}時間${min % 60}分`;
+    return `あと${min}分`;
+  }
+
+  // ---------- 描画 ----------
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function render(nowMs) {
+    const now = new Date(nowMs);
+    $('clock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    $('date').textContent = now.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' });
+    $('title').textContent = state.title;
+    // VOICEVOX 使用中はクレジット表記（規約で必要）。つながらないときは警告
+    const useVv = state.tts.on && state.tts.engine === 'voicevox';
+    const credit = $('credit');
+    credit.textContent = !useVv ? '' : vvFailed
+      ? '⚠ VOICEVOX に接続できません（ブラウザ音声で代用中。⚙ で接続確認）'
+      : `音声: VOICEVOX:${state.tts.vvSpeakerName}`;
+    credit.classList.toggle('warn', useVv && vvFailed);
+
+    const evs = state.events;
+    const curIdx = evs.findIndex(e => evMs(e.start) <= nowMs && nowMs < evMs(e.end));
+    const upcoming = evs.filter(e => evMs(e.start) > nowMs);
+    const html = [];
+
+    if (curIdx >= 0) {
+      const e = evs[curIdx];
+      const total = evMs(e.end) - evMs(e.start);
+      const left = evMs(e.end) - nowMs;
+      const pct = total > 0 ? (1 - left / total) * 100 : 100;
+      html.push(`<div class="slot current">
+        <div class="time"><span class="badge">実行中</span><b>${hm(e.start)}</b> 〜</div>
+        <div class="name">${esc(e.name)}</div>
+        ${e.openEnd ? '' : `<div class="remain ${left < 60000 ? 'soon' : ''}">残り ${fmtDur(left)}</div>
+        <div class="progress" style="width:${pct}%"></div>`}</div>`);
+    } else if (upcoming.length) {
+      const left = evMs(upcoming[0].start) - nowMs;
+      html.push(`<div class="slot current empty">
+        <div class="time"><span class="badge">待機中</span></div>
+        <div class="name">次のイベントまで</div>
+        <div class="remain ${left < 60000 ? 'soon' : ''}">${fmtDur(left)}</div></div>`);
+    } else {
+      html.push(`<div class="slot current empty"><div class="time"><span class="badge">終了</span></div>
+        <div class="name">${evs.length ? '本日のスケジュールは終了しました' : 'スケジュールがありません（⚙で設定）'}</div></div>`);
+    }
+
+    for (let i = 0; i < 2; i++) {
+      const e = upcoming[i];
+      if (e) {
+        html.push(`<div class="slot">
+          <div class="time"><span class="badge">${i === 0 ? '次' : 'その次'}</span><b>${hm(e.start)}</b> 〜　(${untilText(evMs(e.start) - nowMs)})</div>
+          <div class="name">${esc(e.name)}</div></div>`);
+      } else {
+        html.push(`<div class="slot empty"><div class="name">—</div></div>`);
+      }
+    }
+    $('slots').innerHTML = html.join('');
+  }
+
+  // ---------- サウンドトリガ ----------
+  function checkTriggers(nowMs) {
+    const prev = lastCheckMs;
+    lastCheckMs = nowMs;
+    if (nowMs - prev > 5 * 60000 || nowMs < prev) return;  // スリープ復帰などで大きく飛んだ場合は鳴らさない
+    // 同じタイミングなら 終了 → 開始 の順
+    for (const e of state.events) {
+      const s = evMs(e.start), en = evMs(e.end);
+      if (e.hasEnd && en > s && prev < en && en <= nowMs) announce('end', e);
+    }
+    for (const e of state.events) {
+      const s = evMs(e.start);
+      if (prev < s && s <= nowMs) announce('start', e);
+    }
+  }
+
+  let tickCount = 0;
+  function tick() {
+    const now = Date.now();
+    checkTriggers(now);
+    render(now);
+    if (tickCount++ % 20 === 0) vvPrefetch();   // 20秒ごとに VOICEVOX で先読み合成
+  }
+
+  // ---------- 全画面 / スリープ防止 ----------
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  }
+  async function requestWakeLock() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* ignore */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && wakeLock !== null) requestWakeLock();
+  });
+  $('btnFull').onclick = toggleFull;
+
+  // ---------- 設定ダイアログ ----------
+  const dlg = $('settings');
+  function showParse(r) {
+    const msg = $('parseMsg');
+    if (r.errors.length) { msg.className = 'err'; msg.textContent = r.errors.join(' / '); }
+    else { msg.className = 'ok'; msg.textContent = `${r.events.length} 件のイベントを読み込みました`; }
+  }
+  function refreshSoundList() {
+    const keys = [...soundFiles.keys()].sort();
+    const needed = new Set();
+    state.events.forEach(e => { if (e.startSound) needed.add(e.startSound.toLowerCase()); });
+    const missing = [...needed].filter(n => !soundFiles.has(n));
+    $('soundList').innerHTML =
+      (keys.length
+        ? '登録済み（このブラウザに保存）: ' + keys.map(k =>
+            `<span class="chip">${esc(soundNames.get(k) || k)}<button data-play="${esc(k)}" title="試聴">▶</button><button data-del="${esc(k)}" title="削除">×</button></span>`).join('')
+        : '登録済みの音声ファイルはありません') +
+      (soundSaveFailed ? '<br><span style="color:var(--warn)">ブラウザに保存できませんでした。再読み込みすると消えます（プライベートモードなど）。</span>' : '') +
+      (missing.length ? `<br><span style="color:var(--warn)">未登録（内蔵の開始音で代用）: ${missing.map(esc).join(', ')}</span>` : '');
+  }
+  $('soundList').addEventListener('click', async e => {
+    const del = e.target.dataset.del, play = e.target.dataset.play;
+    if (play && soundFiles.has(play)) playFile(soundFiles.get(play));
+    if (del) {
+      if (!confirm(`「${soundNames.get(del) || del}」を削除しますか？`)) return;
+      await removeSoundFile(del);
+      refreshSoundList();
+    }
+  });
+  function fillTtsForm() {
+    const t = state.tts;
+    $('ttsOn').checked = t.on;
+    $('ttsRate').value = t.rate; $('ttsRateVal').textContent = `×${t.rate}`;
+    $('ttsVolume').value = t.volume; $('ttsVolumeVal').textContent = `${Math.round(t.volume * 100)}%`;
+    $('ttsTplStart').value = t.tplStart;
+    $('ttsTplEnd').value = t.tplEnd;
+    $('ttsEngine').value = t.engine;
+    $('vvUrl').value = t.vvUrl;
+    fillVvSpeakers();
+    toggleEngineRows();
+    if (t.engine === 'voicevox' && !vvSpeakers.length) vvConnect();
+    loadVoices();
+    if (!hasTTS) $('ttsWarn').textContent = 'このブラウザは音声読み上げに対応していません。';
+  }
+  // フォームの変更は即座に反映（テストですぐ試せるように）。保存は「適用して閉じる」で行う
+  function readTtsForm() {
+    const t = state.tts;
+    t.on = $('ttsOn').checked;
+    t.voice = $('ttsVoice').value;
+    t.rate = Number($('ttsRate').value);
+    t.volume = Number($('ttsVolume').value);
+    t.tplStart = $('ttsTplStart').value;
+    t.tplEnd = $('ttsTplEnd').value;
+    t.engine = $('ttsEngine').value;
+    t.vvUrl = $('vvUrl').value.trim() || TTS_DEFAULTS.vvUrl;
+    const sp = $('vvSpeaker');
+    if (sp.value !== '') {
+      t.vvSpeaker = Number(sp.value);
+      const found = vvSpeakers.find(s => s.id === t.vvSpeaker);
+      if (found) t.vvSpeakerName = found.name;
+    }
+    $('ttsRateVal').textContent = `×${t.rate}`;
+    $('ttsVolumeVal').textContent = `${Math.round(t.volume * 100)}%`;
+    toggleEngineRows();
+  }
+  function toggleEngineRows() {
+    const vv = $('ttsEngine').value === 'voicevox';
+    $('vvBox').style.display = vv ? '' : 'none';
+    $('browserVoiceRow').style.display = vv ? 'none' : '';
+  }
+  ['ttsOn', 'ttsVoice', 'ttsRate', 'ttsVolume', 'ttsTplStart', 'ttsTplEnd', 'vvUrl', 'vvSpeaker']
+    .forEach(id => $(id).addEventListener('input', readTtsForm));
+  $('ttsEngine').addEventListener('input', () => {
+    readTtsForm();
+    if (state.tts.engine === 'voicevox' && !vvSpeakers.length) vvConnect();
+  });
+  $('btnVvConnect').onclick = () => { readTtsForm(); vvConnect(); };
+  function sampleEvent() {
+    const now = Date.now();
+    return state.events.find(e => evMs(e.start) > now) || state.events[0] ||
+      { name: 'フリー練習', announce: '', start: 10 * 60, end: 10 * 60 + 15, startSound: '' };
+  }
+  $('btnTtsStart').onclick = () => announce('start', sampleEvent(), true);
+  if (hasTTS) speechSynthesis.addEventListener('voiceschanged', loadVoices);
+
+
+  // ---------- スケジュール編集（表 ⇔ テキスト） ----------
+  // テキスト（scheduleText）を正とし、表の編集は毎回テキストに書き戻す
+  const isAudioName = c => /\.(wav|mp3|ogg|m4a|aac|flac)$/i.test(c);
+  let edRows = [];          // {time, end, name, announce, sounds[]}
+  let edMode = localStorage.getItem(LS_KEY + '.edMode') || 'table';
+
+  // 時刻の書式変換: "9:05" <-> "09:05"（time 入力欄用）
+  function toInputTime(s) {
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec((s || '').trim());
+    if (!m || +m[1] > 23) return '';
+    return `${pad(+m[1])}:${m[2]}${m[3] ? ':' + m[3] : ''}`;
+  }
+  function fromInputTime(s) {
+    const m = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s || '');
+    if (!m) return s || '';
+    return `${+m[1]}:${m[2]}${m[3] && m[3] !== '00' ? ':' + m[3] : ''}`;
+  }
+
+  function rowsFromText(text) {
+    let title = '';
+    const rows = [];
+    text.replace(/\r/g, '').split('\n').forEach(raw => {
+      const line = raw.trim();
+      if (!line) return;
+      if (line.startsWith('#')) { if (!title) title = line.replace(/^#\s*/, ''); return; }
+      const cols = splitCols(line).map(c => c.trim());
+      if (parseTime(cols[0] || '') === null) { rows.push({ time: '', end: '', name: line, announce: '', sounds: [] }); return; }
+      const hasEnd = parseTime(cols[1] || '') !== null;
+      const rest = cols.slice(hasEnd ? 2 : 1);
+      const extra = rest.slice(1).filter(c => c !== '');
+      rows.push({
+        time: cols[0], end: hasEnd ? cols[1] : '', name: rest[0] || '',
+        announce: extra.find(c => !isAudioName(c)) || '', sounds: extra.filter(isAudioName)
+      });
+    });
+    return { title, rows };
+  }
+  function textFromRows() {
+    const out = [];
+    const title = $('edTitle').value.trim();
+    if (title) out.push('# ' + title);
+    for (const r of edRows) {
+      if (!r.time && !r.name.trim() && !r.announce.trim()) continue;   // 空行は捨てる
+      const clean = s => (s || '').replace(/[\t\r\n]+/g, ' ').trim();
+      // 表示が空でもアナウンスや音がある場合は列がずれないように仮の表示を入れる
+      const name = clean(r.name) || ((clean(r.announce) || r.sounds.length) ? '(名称なし)' : '');
+      out.push([r.time, r.end, name, clean(r.announce), ...r.sounds].filter(Boolean).join('\t'));
+    }
+    return out.join('\n');
+  }
+
+  function renderRows() {
+    const box = $('edRows');
+    box.innerHTML = edRows.map((r, i) => {
+      const extra = [r.end && `終了 ${esc(r.end)}`, r.sounds.length && `音: ${r.sounds.map(esc).join(', ')}`].filter(Boolean).join('　');
+      return `<div class="ed-grid" data-i="${i}">
+        <input type="time" data-f="time" value="${toInputTime(r.time)}" class="${r.time && parseTime(r.time) !== null ? '' : 'bad'}">
+        <input type="text" data-f="name" value="${esc(r.name)}" placeholder="画面に表示する文字">
+        <input type="text" data-f="announce" value="${esc(r.announce)}" placeholder="読み上げる文">
+        <div class="ed-actions">
+          <button data-a="test" title="アナウンスを試聴">▶</button>
+          <button data-a="up" title="上へ" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button data-a="down" title="下へ" ${i === edRows.length - 1 ? 'disabled' : ''}>↓</button>
+          <button data-a="del" title="削除">🗑</button>
+        </div>
+        ${extra ? `<div class="ed-extra">${extra}（テキスト編集で変更できます）</div>` : ''}
+      </div>`;
+    }).join('') || '<p class="hint">行がありません。「＋ 行を追加」で追加してください。</p>';
+  }
+  function syncFromTable() {
+    $('scheduleText').value = textFromRows();
+    showParse(parseSchedule($('scheduleText').value));
+  }
+  function loadTableFromText(text) {
+    const r = rowsFromText(text);
+    $('edTitle').value = r.title;
+    edRows = r.rows;
+    renderRows();
+  }
+  function setEditorText(text) {
+    $('scheduleText').value = text;
+    loadTableFromText(text);
+    showParse(parseSchedule(text));
+  }
+  function setEdMode(mode) {
+    if (mode === 'table') loadTableFromText($('scheduleText').value);   // テキストで直した内容を表に反映
+    edMode = mode;
+    localStorage.setItem(LS_KEY + '.edMode', mode);
+    $('tableEditor').hidden = mode !== 'table';
+    $('textEditor').hidden = mode !== 'text';
+    $('modeTable').classList.toggle('on', mode === 'table');
+    $('modeText').classList.toggle('on', mode === 'text');
+  }
+  $('modeTable').onclick = () => setEdMode('table');
+  $('modeText').onclick = () => setEdMode('text');
+
+  function addRow(afterIndex = edRows.length - 1) {
+    const prev = edRows[afterIndex];
+    const pt = prev ? parseTime(prev.time) : null;
+    const now = new Date();
+    const base = pt !== null ? Math.round(pt) + 5 : now.getHours() * 60 + now.getMinutes();
+    const t = Math.min(base, 23 * 60 + 59);
+    edRows.splice(afterIndex + 1, 0, { time: `${Math.floor(t / 60)}:${pad(t % 60)}`, end: '', name: '', announce: '', sounds: [] });
+    renderRows();
+    syncFromTable();
+    focusCell(afterIndex + 1, 'name');
+  }
+  function focusCell(i, f) {
+    const el = $('edRows').querySelector(`[data-i="${i}"] [data-f="${f}"]`);
+    if (el) { el.focus(); if (el.select) el.select(); }
+  }
+  $('btnAddRow').onclick = () => addRow();
+  $('btnSortRows').onclick = () => {
+    edRows.sort((a, b) => (parseTime(a.time) ?? 1e9) - (parseTime(b.time) ?? 1e9));
+    renderRows();
+    syncFromTable();
+  };
+  $('edTitle').addEventListener('input', syncFromTable);
+
+  $('edRows').addEventListener('input', e => {
+    const f = e.target.dataset.f, row = e.target.closest('[data-i]');
+    if (!f || !row) return;
+    const r = edRows[+row.dataset.i];
+    if (f === 'time') {
+      r.time = fromInputTime(e.target.value);
+      e.target.classList.toggle('bad', parseTime(r.time) === null);
+    } else r[f] = e.target.value;
+    syncFromTable();
+  });
+  $('edRows').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;   // 日本語変換中の Enter は無視
+    const f = e.target.dataset.f, row = e.target.closest('[data-i]');
+    if (!f || !row) return;
+    e.preventDefault();
+    const i = +row.dataset.i;
+    if (i < edRows.length - 1) focusCell(i + 1, f); else addRow(i);
+  });
+  $('edRows').addEventListener('click', e => {
+    const a = e.target.dataset.a, row = e.target.closest('[data-i]');
+    if (!a || !row) return;
+    const i = +row.dataset.i, r = edRows[i];
+    if (a === 'test') {
+      const s = parseTime(r.time) ?? 0;
+      readTtsForm();
+      announce('start', { name: r.name, announce: r.announce, start: s, end: s, startSound: r.sounds[0] || '' }, true);
+      return;
+    }
+    if (a === 'up' && i > 0) [edRows[i - 1], edRows[i]] = [edRows[i], edRows[i - 1]];
+    if (a === 'down' && i < edRows.length - 1) [edRows[i + 1], edRows[i]] = [edRows[i], edRows[i + 1]];
+    if (a === 'del') edRows.splice(i, 1);
+    renderRows();
+    syncFromTable();
+  });
+
+  function openSettings() {
+    setEditorText(state.text);
+    setEdMode(edMode);
+    $('soundOn').checked = state.soundOn;
+    $('startTone').value = TONES[state.startTone] ? state.startTone : DEFAULT_TONE;
+    fillTtsForm();
+    refreshSoundList();
+    dlg.showModal();
+  }
+  $('btnSettings').onclick = openSettings;
+  $('scheduleText').addEventListener('input', e => showParse(parseSchedule(e.target.value)));
+  $('btnSample').onclick = () => setEditorText(sampleText());
+  $('btnLoadFile').onclick = () => $('fileSchedule').click();
+
+  // スケジュールを TAB 区切りテキストで書き出す（表で編集中の内容もテキストに同期済み）
+  // UTF-8 (BOM付き)・改行 CRLF：メモ帳でも Excel でも文字化けせずに開け、このアプリでそのまま読み込める
+  function exportSchedule() {
+    const text = $('scheduleText').value.replace(/\r/g, '').replace(/\n/g, '\r\n');
+    const title = rowsFromText(text).title;
+    const safe = (title || 'timekeeper-schedule').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().slice(0, 80);
+    const blob = new Blob(['\uFEFF' + text + '\r\n'], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${safe || 'timekeeper-schedule'}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('btnSaveFile').onclick = exportSchedule;
+
+  async function readTextFile(file) {
+    const buf = await file.arrayBuffer();
+    // UTF-8 で読めなければ Shift_JIS として読む（Windows のメモ帳で作ったファイル対策）
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\uFEFF/, ''); }
+    catch (e) { return new TextDecoder('shift_jis').decode(buf); }
+  }
+  $('fileSchedule').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    setEditorText(await readTextFile(f));
+    e.target.value = '';
+  });
+
+  $('btnLoadSounds').onclick = () => $('fileSounds').click();
+  $('fileSounds').addEventListener('change', async e => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    for (const f of files) if (!(await addSoundFile(f))) soundSaveFailed = true;
+    refreshSoundList();
+  });
+  // 開始音の選択（選ぶとすぐ試聴。保存は「適用して閉じる」で）
+  $('startTone').innerHTML = Object.entries(TONES).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join('');
+  $('startTone').addEventListener('change', e => { state.startTone = e.target.value; playTone(state.startTone); });
+  $('btnTestStart').onclick = () => playTone($('startTone').value);
+
+  $('btnClose').onclick = () => {
+    applyText($('scheduleText').value);
+    state.soundOn = $('soundOn').checked;
+    state.startTone = $('startTone').value;
+    readTtsForm();
+    save();
+    dlg.close();
+    vvPrefetch();
+    render(Date.now());
+  };
+
+  // ---------- ドラッグ＆ドロップ ----------
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', async e => {
+    e.preventDefault();
+    const files = [...e.dataTransfer.files];
+    for (const f of files) {
+      if (f.type.startsWith('audio/') || /\.(wav|mp3|ogg|m4a)$/i.test(f.name)) {
+        if (!(await addSoundFile(f))) soundSaveFailed = true;
+      } else {
+        applyText(await readTextFile(f));
+        save();
+      }
+    }
+    if (dlg.open) { setEditorText(state.text); refreshSoundList(); }
+    render(Date.now());
+  });
+
+  // ---------- キーボード ----------
+  document.addEventListener('keydown', e => {
+    if (dlg.open || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'f' || e.key === 'F') toggleFull();
+    else if (e.key === 's' || e.key === 'S') openSettings();
+  });
+
+  // ---------- 開始 ----------
+  $('btnStart').onclick = () => {
+    ensureAudio();
+    if (hasTTS) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance('')); }  // 読み上げの許可を得る（iOS対策）
+    requestWakeLock();
+    if (state.tts.engine === 'voicevox') vvConnect().then(() => { render(Date.now()); vvPrefetch(); });  // 開始時に接続確認
+    $('startOverlay').remove();
+    lastCheckMs = Date.now();
+  };
+
+  load();
+  loadStoredSounds().then(() => { if (dlg.open) refreshSoundList(); });
+  loadVoices();
+  render(Date.now());
+  // 秒の切り替わりに合わせて更新（バックグラウンドで遅れても毎回現在時刻から計算）
+  (function loop() {
+    tick();
+    setTimeout(loop, 1000 - (Date.now() % 1000) + 5);
+  })();
+})();
+</script>
+</body>
+</html>
