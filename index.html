@@ -25,7 +25,6 @@
     gap: 2vw; padding: 2vh 3vw 1vh; }
   #clock { font-size: clamp(20px, 4vw, 56px); font-weight: 700; font-variant-numeric: tabular-nums; }
   #date { font-size: clamp(12px, 1.4vw, 20px); color: var(--muted); }
-  #title { font-size: clamp(16px, 2.6vw, 38px); font-weight: 700; margin-top: .3vh; }
   .controls { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   button { background: var(--panel); color: var(--text); border: 1px solid var(--line);
     border-radius: 8px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
@@ -114,7 +113,6 @@
   <div>
     <div id="date"></div>
     <div id="clock">--:--:--</div>
-    <div id="title"></div>
   </div>
   <div class="controls">
     <button id="btnFull" title="全画面 (F)">⛶</button>
@@ -146,7 +144,6 @@
   </div>
 
   <div id="tableEditor">
-    <div class="field"><label>大会名</label><input type="text" id="edTitle" placeholder="例: サンプル大会 1日目"></div>
     <div class="ed-grid ed-head">
       <span>時刻</span><span>表示</span><span>アナウンス（空欄＝「開始時」の文）</span><span></span>
     </div>
@@ -161,7 +158,7 @@
   <div id="textEditor" hidden>
   <textarea id="scheduleText" spellcheck="false"></textarea>
   <p class="hint">
-    1行目: <code># タイトル</code>　2行目以降: <code><b>時刻 ⇥ 表示 ⇥ アナウンス</b></code><br>
+    各行: <code><b>時刻 ⇥ 表示 ⇥ アナウンス</b></code>（<code>#</code> で始まる行はメモとして無視）<br>
     区切りは TAB のほか<b>空白</b>も可：時刻の後は空白1つでOK。表示とアナウンスの間は<b>全角スペース</b>か<b>半角スペース2つ以上</b>
     （表示の中の半角スペース1つ、例「予選 Heat 1」はそのまま表示）。カンマ区切りも可。<br>
     アナウンスは開始時刻にチャイムの後で読み上げます。空欄なら設定の「開始時」の文を読みます。<br>
@@ -211,7 +208,7 @@
     <button id="btnTtsStart">開始アナウンスを試す</button>
   </div>
   <p class="hint">
-    使える差し込み: <code>{name}</code> イベント名 / <code>{start}</code> 開始時刻 / <code>{end}</code> 終了時刻 / <code>{title}</code> 大会名<br>
+    使える差し込み: <code>{name}</code> イベント名 / <code>{start}</code> 開始時刻 / <code>{end}</code> 終了時刻<br>
     文を空にするとその種類のアナウンスはしません。チャイムの後に読み上げます。<br>
     声の種類は OS とブラウザによって変わります（Windows の Edge / Chrome では自然な日本語音声が選べます）。
   </p>
@@ -229,7 +226,6 @@
 
   // ---------- 状態 ----------
   const state = {
-    title: '',
     events: [],          // {start, end, name, announce, startSound}  時刻は 0:00 からの分
     soundOn: true,
     startTone: 'chime3',   // 内蔵の開始音（TONES のキー）
@@ -340,13 +336,12 @@
 
   function parseSchedule(text) {
     const lines = text.replace(/\r/g, '').split('\n');
-    let title = '';
     const events = [];
     const errors = [];
     lines.forEach((raw, i) => {
       const line = raw.trim();
       if (!line) return;
-      if (line.startsWith('#')) { if (!title) title = line.replace(/^#\s*/, ''); return; }
+      if (line.startsWith('#')) return;   // # で始まる行はメモとして無視
       const cols = splitCols(line).map(c => c.trim());
       const start = parseTime(cols[0] || '');
       if (start === null) { errors.push(`${i + 1}行目: 開始時刻が読めません「${line}」`); return; }
@@ -370,12 +365,11 @@
       const next = events.slice(i + 1).find(n => n.start > e.start);
       if (next) e.end = next.start; else { e.end = 24 * 60; e.openEnd = true; }
     });
-    return { title, events, errors };
+    return { events, errors };
   }
 
   function sampleText() {
     return [
-      '# サンプル大会 1日目',
       '10:00\tフリー練習\tフリー練習開始です',
       '10:15\tＭクラス\t\tMクラス練習開始です',
       '10:30\tGTクラス\t\tGTクラス練習開始です',
@@ -405,7 +399,6 @@
   function applyText(text) {
     const r = parseSchedule(text);
     state.text = text;
-    state.title = r.title;
     state.events = r.events;
     lastCheckMs = Date.now();
     return r;
@@ -499,8 +492,7 @@
     return tpl
       .replace(/\{name\}/g, e.name)
       .replace(/\{start\}/g, jpTime(e.start))
-      .replace(/\{end\}/g, jpTime(e.end))
-      .replace(/\{title\}/g, state.title);
+      .replace(/\{end\}/g, jpTime(e.end));
   }
   // ---------- VOICEVOX ----------
   // PC で起動している VOICEVOX（既定 http://127.0.0.1:50021）を呼び出して読み上げる。
@@ -670,7 +662,6 @@
     const now = new Date(nowMs);
     $('clock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
     $('date').textContent = now.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' });
-    $('title').textContent = state.title;
     // VOICEVOX 使用中はクレジット表記（規約で必要）。つながらないときは警告
     const useVv = state.tts.on && state.tts.engine === 'voicevox';
     const credit = $('credit');
@@ -860,12 +851,11 @@
   }
 
   function rowsFromText(text) {
-    let title = '';
     const rows = [];
     text.replace(/\r/g, '').split('\n').forEach(raw => {
       const line = raw.trim();
       if (!line) return;
-      if (line.startsWith('#')) { if (!title) title = line.replace(/^#\s*/, ''); return; }
+      if (line.startsWith('#')) return;   // # で始まる行はメモとして無視
       const cols = splitCols(line).map(c => c.trim());
       if (parseTime(cols[0] || '') === null) { rows.push({ time: '', end: '', name: line, announce: '', sounds: [] }); return; }
       const hasEnd = parseTime(cols[1] || '') !== null;
@@ -876,12 +866,10 @@
         announce: extra.find(c => !isAudioName(c)) || '', sounds: extra.filter(isAudioName)
       });
     });
-    return { title, rows };
+    return { rows };
   }
   function textFromRows() {
     const out = [];
-    const title = $('edTitle').value.trim();
-    if (title) out.push('# ' + title);
     for (const r of edRows) {
       if (!r.time && !r.name.trim() && !r.announce.trim()) continue;   // 空行は捨てる
       const clean = s => (s || '').replace(/[\t\r\n]+/g, ' ').trim();
@@ -916,7 +904,6 @@
   }
   function loadTableFromText(text) {
     const r = rowsFromText(text);
-    $('edTitle').value = r.title;
     edRows = r.rows;
     renderRows();
   }
@@ -958,7 +945,6 @@
     renderRows();
     syncFromTable();
   };
-  $('edTitle').addEventListener('input', syncFromTable);
 
   $('edRows').addEventListener('input', e => {
     const f = e.target.dataset.f, row = e.target.closest('[data-i]');
@@ -1013,12 +999,12 @@
   // UTF-8 (BOM付き)・改行 CRLF：メモ帳でも Excel でも文字化けせずに開け、このアプリでそのまま読み込める
   function exportSchedule() {
     const text = $('scheduleText').value.replace(/\r/g, '').replace(/\n/g, '\r\n');
-    const title = rowsFromText(text).title;
-    const safe = (title || 'timekeeper-schedule').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().slice(0, 80);
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
     const blob = new Blob(['\uFEFF' + text + '\r\n'], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${safe || 'timekeeper-schedule'}.txt`;
+    a.download = `timekeeper-${stamp}.txt`;
     document.body.appendChild(a);
     a.click();
     a.remove();
