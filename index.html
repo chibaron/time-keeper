@@ -557,7 +557,7 @@
   function fillVvSpeakers() {
     const sel = $('vvSpeaker');
     const list = vvSpeakers.length ? vvSpeakers
-      : [{ id: state.tts.vvSpeaker, label: `${state.tts.vvSpeakerName}（ID ${state.tts.vvSpeaker}）`, name: state.tts.vvSpeakerName }];
+      : [{ id: state.tts.vvSpeaker, label: state.tts.vvSpeakerName, name: state.tts.vvSpeakerName }];
     sel.innerHTML = list.map(s => `<option value="${s.id}">${esc(s.label)}</option>`).join('');
     sel.value = String(state.tts.vvSpeaker);
     if (sel.selectedIndex < 0 && list.length) sel.selectedIndex = 0;
@@ -567,14 +567,24 @@
     try {
       const ver = await (await vvFetch('/version', {}, 5000)).json();
       const data = await (await vvFetch('/speakers', {}, 10000)).json();
-      // 読み上げ用のスタイルだけ（type は版により 'talk' / 'streaming_talk' など。歌唱用は除外）
-      const all = data.flatMap(s => s.styles.map(st => ({ id: st.id, name: s.name, type: st.type, label: `${s.name}（${st.name}）` })));
-      vvSpeakers = all.filter(st => !st.type || /talk/i.test(st.type));
-      if (!vvSpeakers.length) vvSpeakers = all;
+      // 話者ごとに「ノーマル」スタイルだけ（無い話者は最初の読み上げ用スタイル）
+      // type は版により 'talk' / 'streaming_talk' など。歌唱用は除外
+      const isTalk = st => !st.type || /talk/i.test(st.type);
+      vvSpeakers = data.map(s => {
+        const talk = s.styles.filter(isTalk);
+        const st = talk.find(x => x.name === 'ノーマル') || talk[0];
+        return st && { id: st.id, name: s.name, label: s.name };
+      }).filter(Boolean);
+      // 以前ノーマル以外のスタイルを選んでいた場合は、同じ話者のノーマルに切り替える
+      if (!vvSpeakers.some(s => s.id === state.tts.vvSpeaker)) {
+        const owner = data.find(s => s.styles.some(st => st.id === state.tts.vvSpeaker));
+        const normal = owner && vvSpeakers.find(s => s.name === owner.name);
+        if (normal) { state.tts.vvSpeaker = normal.id; state.tts.vvSpeakerName = normal.name; }
+      }
       fillVvSpeakers();
       readTtsForm();
       vvFailed = false;
-      vvSetStatus(`接続OK（VOICEVOX ${esc(String(ver))}・話者 ${vvSpeakers.length} 種類）`, 'ok');
+      vvSetStatus(`接続OK（VOICEVOX ${esc(String(ver))}・話者 ${vvSpeakers.length} 人）`, 'ok');
       return true;
     } catch (e) {
       vvFailed = true;
