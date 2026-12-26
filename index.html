@@ -2,8 +2,17 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Time Keeper Web</title>
+<!-- PWA（オフライン対応・ホーム画面に追加） -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TimeKeeper">
 <style>
   :root {
     --bg: #0b0d10;
@@ -1090,6 +1099,14 @@
     $('startOverlay').remove();
     lastCheckMs = Date.now();
   };
+
+  // ---------- オフライン対応（PWA） ----------
+  // github.io などの http(s) で開いたときだけ。index.html を直接開いた場合は使えない
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service Worker を登録できませんでした', e));
+    });
+  }
 
   load();
   loadStoredSounds().then(() => { if (dlg.open) refreshSoundList(); });

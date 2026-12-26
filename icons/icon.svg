@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 背景は全面（マスク可能アイコン用）。絵柄は中央 80% の安全領域に収める -->
+  <rect width="512" height="512" fill="#0b0d10"/>
+  <!-- ストップウォッチ -->
+  <rect x="226" y="92" width="60" height="34" rx="10" fill="#3ddc97"/>
+  <rect x="246" y="118" width="20" height="26" fill="#3ddc97"/>
+  <circle cx="256" cy="282" r="132" fill="#14181d" stroke="#3ddc97" stroke-width="22"/>
+  <!-- 目盛り -->
+  <g stroke="#8b95a1" stroke-width="10" stroke-linecap="round">
+    <line x1="256" y1="172" x2="256" y2="190"/>
+    <line x1="366" y1="282" x2="348" y2="282"/>
+    <line x1="256" y1="392" x2="256" y2="374"/>
+    <line x1="146" y1="282" x2="164" y2="282"/>
+  </g>
+  <!-- 針 -->
+  <line x1="256" y1="282" x2="256" y2="200" stroke="#f2f4f7" stroke-width="14" stroke-linecap="round"/>
+  <line x1="256" y1="282" x2="316" y2="316" stroke="#3ddc97" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="256" cy="282" r="14" fill="#f2f4f7"/>
+</svg>
